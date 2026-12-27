@@ -130,6 +130,31 @@ const categoryLabels = {
   bebidas: "🥤 Bebidas",
 };
 
+const MEATS = ["Asada", "Adobada", "Deshebrada"];
+// Productos que llevan carne a elegir. "optional" permite "Sin preferencia".
+const MEAT_PRODUCTS = {
+  "super-burro": {}, "quesaburro": {}, "super-burro-papas": {}, "quesaburro-papas": {},
+  "carnipapas": { optional: true }, "papas-especiales": { optional: true },
+};
+const PROMO_DAYS = {
+  "promo-hotdogs-martes": [2], "promo-tortitas-jueves": [4], "promo-hamburguesas-mv": [3, 5], "combo-familiar-domingo": [0],
+};
+const PROMO_DAY_LABELS = {
+  "promo-hotdogs-martes": "Martes", "promo-tortitas-jueves": "Jueves", "promo-hamburguesas-mv": "Miércoles y viernes", "combo-familiar-domingo": "Domingo",
+};
+// Hora de Los Cabos. Antes de las 4 AM sigue contando la noche anterior.
+const localClock = () => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Mazatlan", weekday: "short", hour: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date()).map((part) => [part.type, part.value]));
+  const hour = Number(parts.hour);
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
+  return hour < 4 ? { day: (day + 6) % 7, hour: hour + 24 } : { day, hour };
+};
+const promoDayNote = (id) => PROMO_DAY_LABELS[id]
+  ? [`Día de la promo: ${PROMO_DAY_LABELS[id].toLowerCase()}${promoIsToday(id) ? " (hoy)" : " (hoy no es ese día)"}`] : [];
+const promoIsToday = (id) => !PROMO_DAYS[id] || PROMO_DAYS[id].includes(localClock().day);
+
 const products = [
   { id: "promo-hotdogs-martes", category: "promos", name: "Promo Martes · 3 Hot Dogs + papas", price: 150, type: "promo", food: true, customizable: true, pieces: 3, pieceLabel: "Hot Dog", promo: true },
   { id: "promo-tortitas-jueves", category: "promos", name: "Promo Jueves · 3 Tortitas", price: 180, type: "promo", food: true, customizable: true, pieces: 3, pieceLabel: "Tortita", promo: true },
@@ -189,6 +214,7 @@ const state = {
 
 let activeProduct = null;
 let cartEdit = null;
+let returnToPreview = false;
 
 const money = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -221,10 +247,9 @@ const removeProductLines = (productId) => {
 
 const saveState = () => {
   if (isDelivery) return;
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ ...state, timestamp: Date.now() })
-  );
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, timestamp: Date.now() }));
+  } catch { /* Sin almacenamiento, el pedido sigue funcionando en esta página. */ }
 };
 
 const readSavedState = () => {
@@ -237,7 +262,7 @@ const readSavedState = () => {
     }
     return parsed;
   } catch {
-    localStorage.removeItem(STORAGE_KEY);
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* sin almacenamiento */ }
     return null;
   }
 };
@@ -256,12 +281,15 @@ const addLine = (line, quantity = 1) => {
   saveState();
 };
 
-const addStandardProduct = (product) => {
+const addStandardProduct = (product, meat = "") => {
   addLine({
     productId: product.id,
     name: product.name,
     unitPrice: product.price,
-    customizations: product.type === "con-todo" ? ["Con todo"] : [],
+    customizations: [
+      ...(meat ? [`Carne: ${meat}`] : []),
+      ...(product.type === "con-todo" ? ["Con todo", "Cebolla asada"] : []),
+    ],
     note: "",
     food: Boolean(product.food),
     drink: Boolean(product.drink),
@@ -307,12 +335,15 @@ const renderMenu = () => {
     .map((category) => {
       const rows = products
         .filter((product) => product.category === category.id && product.id !== BURGER_EXTRA_ID)
+        .sort((a, b) => category.id === "promos" ? promoIsToday(b.id) - promoIsToday(a.id) : 0)
         .map((product) => {
           const canCustomize = product.type === "con-todo" || product.type === "boneless" || product.customizable;
-          const cardName = product.displayName || product.name;
+          const promoDay = PROMO_DAY_LABELS[product.id];
+          const cardName = promoDay ? product.name.split(" · ")[1] : product.displayName || product.name;
           return `
             <article class="product-row" data-product-id="${product.id}">
               <div class="product-title">
+                ${promoDay ? `<em class="promo-day ${promoIsToday(product.id) ? "is-today" : ""}">${promoIsToday(product.id) ? `Hoy · ${promoDay}` : promoDay}</em>` : ""}
                 <strong>${cardName}</strong>
                 ${product.detail ? `<span>${product.detail}</span>` : ""}
               </div>
@@ -353,6 +384,11 @@ const renderMenu = () => {
 };
 
 const renderCounts = () => {
+  $$(".product-row").forEach((row) => row.classList.toggle("in-cart", getProductCount(row.dataset.productId) > 0));
+  if (!$("#burger-extra-inline")) {
+    $$("[data-count]").forEach((node) => { node.textContent = String(getProductCount(node.dataset.count)); });
+    return;
+  }
   $("#burger-extra-inline").hidden = getProductCount(BURGER_PROMO_ID) === 0;
   $("#burger-extra-plus").disabled = getProductCount(BURGER_EXTRA_ID) >= getProductCount(BURGER_PROMO_ID);
   $$("[data-count]").forEach((node) => {
@@ -374,8 +410,13 @@ const cartLinesMarkup = (editable = false) => state.cart
       return `
         <article class="cart-line">
           <div>
-            <strong>${escapeText(line.name)} ×${line.quantity} — ${formatMoney(line.unitPrice * line.quantity)}</strong>
+            <strong>${escapeText(line.name)} · ${formatMoney(line.unitPrice * line.quantity)}</strong>
             ${details.map((detail) => `<small>• ${escapeText(detail)}</small>`).join("")}
+          </div>
+          <div class="qty-control" aria-label="Cantidad de ${escapeText(line.name)}">
+            <button type="button" data-cart-index="${index}" data-cart-delta="-1" aria-label="Quitar uno">−</button>
+            <span>${line.quantity}</span>
+            <button type="button" data-cart-index="${index}" data-cart-delta="1" aria-label="Agregar uno" ${line.productId === BURGER_EXTRA_ID && getProductCount(BURGER_EXTRA_ID) >= getProductCount(BURGER_PROMO_ID) ? "disabled" : ""}>+</button>
           </div>
           ${editable && canCustomize ? `<button type="button" class="customize-button" data-edit-cart="${index}">Personalizar</button>` : ""}
         </article>
@@ -393,7 +434,7 @@ const renderCheckout = () => {
   checkout.hidden = (!isDelivery && !hasItems) || state.view !== "checkout";
   if (!hasItems) { items.innerHTML = ""; upsell.hidden = true; total.textContent = formatMoney(0); return; }
 
-  items.innerHTML = cartLinesMarkup();
+  items.innerHTML = cartLinesMarkup(true);
 
   total.textContent = formatMoney(cartTotal());
   upsell.hidden = !(hasFood() && !hasDrink() && !state.skippedUpsell);
@@ -450,6 +491,7 @@ const buildWhatsAppMessage = () => {
   state.cart.forEach((line) => {
     lines.push(`${line.quantity}x ${line.name} — ${formatMoney(line.unitPrice * line.quantity)}`);
     const details = [
+      ...promoDayNote(line.productId),
       ...(line.customizations || []),
       line.note ? `Nota: ${line.note}` : "",
     ].filter(Boolean);
@@ -475,9 +517,12 @@ const updateWhatsapp = () => {
     return;
   }
   link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildWhatsAppMessage())}`;
+  link.textContent = `Enviar por WhatsApp · ${formatMoney(cartTotal())}`;
 };
 
 const render = () => {
+  if (!state.cart.length && !(isDelivery && state.view === "checkout" && $("#delivery-coverage").value === "unsure")) state.view = "menu";
+  document.body.classList.toggle("in-checkout", state.view === "checkout");
   $("#resume-clear").hidden = state.cart.length === 0;
   renderCounts();
   renderCartBar();
@@ -495,7 +540,8 @@ const closeModal = (modal) => {
   document.body.style.overflow = "";
   if (cartEdit && ["custom-modal", "fries-modal", "boneless-modal"].includes(modal.id)) {
     cartEdit = null;
-    openCartPreview();
+    if (returnToPreview) openCartPreview();
+    returnToPreview = false;
   }
 };
 
@@ -504,6 +550,24 @@ const openCartPreview = () => {
   $("#cart-preview-total").textContent = formatMoney(cartTotal());
   openModal($("#cart-preview-modal"));
   $("#keep-shopping").focus();
+};
+
+const renderMeatSection = (selected = "") => {
+  const section = $("#meat-section");
+  const needsMeat = Boolean(MEAT_PRODUCTS[activeProduct.id]);
+  section.hidden = !needsMeat;
+  section.innerHTML = needsMeat ? `<p>¿De qué carne?</p><div class="segmented">${meatRadios("meat", selected)}</div>` : "";
+};
+
+const meatRadios = (name, selected = "") => MEATS.map((meat) =>
+  `<label><input type="radio" name="${name}" value="${meat}" required ${meat === selected ? "checked" : ""} /> ${meat}</label>`).join("");
+
+const openMeatModal = (product) => {
+  activeProduct = product;
+  $("#meat-title").textContent = product.name;
+  $("#meat-options").innerHTML = [...MEATS, ...(MEAT_PRODUCTS[product.id].optional ? ["Sin preferencia"] : [])]
+    .map((meat) => `<button type="button" class="meat-button" data-meat="${meat === "Sin preferencia" ? "" : meat}">${meat}</button>`).join("");
+  openModal($("#meat-modal"));
 };
 
 const customizationCount = (product) =>
@@ -518,6 +582,7 @@ const openCustomModal = (product) => {
   $("#custom-title").textContent = product.name;
   $("#custom-price").textContent = formatMoney(product.price);
   $("#custom-note").value = "";
+  renderMeatSection();
   $("#with-everything").checked = true;
   $("#bulk-choice").hidden = customizationCount(product) < 2;
   $("#bulk-choice > p").textContent = product.pieces
@@ -550,9 +615,12 @@ const openCustomModal = (product) => {
   openModal($("#custom-modal"));
 };
 
+const lineMeat = (line) => line?.customizations?.find((detail) => detail.startsWith("Carne: "))?.slice(7) || "";
+
 const getUnitEditorMarkup = (unitNumber) => `
   <article class="unit-card" data-unit-card="${unitNumber}">
     <h3>${pieceTitle(unitNumber - 1)}</h3>
+    ${MEAT_PRODUCTS[activeProduct.id] ? `<div class="sheet-section"><p>¿De qué carne?</p><div class="segmented">${meatRadios(`unit-meat-${unitNumber}`, lineMeat(cartEdit))}</div></div>` : ""}
     <div class="sheet-section">
       <p>¿Cómo quieres la cebolla?</p>
       <div class="segmented" role="radiogroup" aria-label="¿Cómo quieres la cebolla?">
@@ -599,6 +667,8 @@ const updateBulkModeUI = () => {
     node.hidden = split;
   });
 
+  if (split) { $("#meat-section").hidden = true; $("#meat-section").innerHTML = ""; }
+  else renderMeatSection(lineMeat(cartEdit));
   unitWrap.hidden = !split;
   unitWrap.innerHTML = split
     ? Array.from({ length: quantity }, (_, index) => getUnitEditorMarkup(index + 1)).join("")
@@ -624,8 +694,8 @@ const buildCustomDetails = (removed, onion, freeOptions) => {
   return details;
 };
 
-const customLineFromValues = ({ removed, onion, freeOptions, note }) => {
-  const details = buildCustomDetails(removed, onion, freeOptions);
+const customLineFromValues = ({ removed, onion, freeOptions, note, meat }) => {
+  const details = [...(meat ? [`Carne: ${meat}`] : []), ...buildCustomDetails(removed, onion, freeOptions)];
 
   return {
     productId: activeProduct.id,
@@ -645,6 +715,7 @@ const customLineFromForm = () =>
     onion: $('input[name="onion"]:checked')?.value || "asada",
     freeOptions: $$('input[name="free-option"]:checked').map((input) => input.value),
     note: $("#custom-note").value.trim(),
+    meat: $('input[name="meat"]:checked')?.value || "",
   });
 
 const customLinesByUnit = () =>
@@ -655,6 +726,7 @@ const customLinesByUnit = () =>
       onion: $(`input[name="unit-onion-${unit}"]:checked`)?.value || "asada",
       freeOptions: $$(`input[name="unit-free-${unit}"]:checked`).map((input) => input.value),
       note: card.querySelector(`textarea[name="unit-note-${unit}"]`)?.value.trim() || "",
+      meat: $(`input[name="unit-meat-${unit}"]:checked`)?.value || "",
     });
   });
 
@@ -746,6 +818,7 @@ const openBonelessModal = (product) => {
     input.checked = false;
   });
   $("#sauce-count").textContent = "0 / 2";
+  showBonelessError("");
   openModal($("#boneless-modal"));
 };
 
@@ -757,6 +830,8 @@ const enforceSauceLimit = (changedInput) => {
   $("#sauce-count").textContent = `${$$('input[name="sauce"]:checked').length} / 2`;
 };
 
+const showBonelessError = (text) => { $("#boneless-error").textContent = text; };
+
 const bonelessLineFromForm = () => {
   const protein = $('input[name="protein"]:checked')?.value;
   const sauces = $$('input[name="sauce"]:checked').map((input) => input.value);
@@ -764,15 +839,15 @@ const bonelessLineFromForm = () => {
   const extraSauce = $("#extra-sauce").value;
 
   if (!protein) {
-    alert("Elige Boneless o Alitas.");
+    showBonelessError("Elige boneless o alitas.");
     return null;
   }
   if (!sauces.length) {
-    alert("Elige al menos 1 salsa.");
+    showBonelessError("Elige al menos una salsa.");
     return null;
   }
   if (extraEnabled && !extraSauce) {
-    alert("Elige la salsa extra o desactiva la opción.");
+    showBonelessError("Elige la salsa extra o quita esa opción.");
     return null;
   }
 
@@ -839,6 +914,7 @@ const restoreDeliveryCart = () => {
       && typeof line.name === "string" && Array.isArray(line.customizations)
       && line.customizations.every(value => typeof value === "string"));
     limitBurgerExtras();
+    if (state.cart.length) state.view = "checkout";
   } catch { /* An unavailable or invalid handoff leaves the normal delivery flow usable. */ }
 };
 
@@ -867,6 +943,8 @@ const initEvents = () => {
       if (product.id === BURGER_EXTRA_ID && getProductCount(BURGER_EXTRA_ID) >= getProductCount(BURGER_PROMO_ID)) return;
       if (product.type === "boneless") {
         openBonelessModal(product);
+      } else if (MEAT_PRODUCTS[product.id]) {
+        openMeatModal(product);
       } else {
         addStandardProduct(product);
         if (product.id === BURGER_PROMO_ID) openBurgerExtraOffer();
@@ -874,19 +952,26 @@ const initEvents = () => {
     }
 
     if (action === "minus") {
-      const index = state.cart.findIndex((line) => line.productId === product.id);
+      const index = state.cart.map((line) => line.productId).lastIndexOf(product.id);
       if (index >= 0) updateLineQuantity(index, -1);
     }
 
+    // Cada renglón del pedido se edita por separado, sin borrar lo ya personalizado.
     if (action === "customize") {
-      if (product.type === "fries") {
-        openFriesModal(product);
-      } else if (product.type === "boneless") {
-        openBonelessModal(product);
-      } else {
-        openCustomModal(product);
-      }
+      const lines = state.cart.filter((line) => line.productId === product.id);
+      if (lines.length === 1) editCartLine(lines[0]);
+      else if (lines.length > 1) openCartPreview();
     }
+  });
+
+  $("#meat-options").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-meat]");
+    if (!button) return;
+    addStandardProduct(activeProduct, button.dataset.meat);
+    closeModal($("#meat-modal"));
+  });
+  $$("[data-close-meat]").forEach((node) => {
+    node.addEventListener("click", () => closeModal($("#meat-modal")));
   });
 
   $("#burger-extra-add").addEventListener("click", () => {
@@ -998,7 +1083,11 @@ const initEvents = () => {
     node.addEventListener("click", () => closeModal($("#boneless-modal")));
   });
 
+  $("#boneless-form").addEventListener("change", () => showBonelessError(""));
+
   $("#checkout-items").addEventListener("click", (event) => {
+    const edit = event.target.closest("[data-edit-cart]");
+    if (edit) { editCartLine(state.cart[Number(edit.dataset.editCart)]); return; }
     const button = event.target.closest("[data-cart-index]");
     if (!button) return;
     updateLineQuantity(Number(button.dataset.cartIndex), Number(button.dataset.cartDelta));
@@ -1013,12 +1102,21 @@ const initEvents = () => {
     openCartPreview();
   });
   $("#cart-preview-items").addEventListener("click", (event) => {
+    const step = event.target.closest("[data-cart-index]");
+    if (step) {
+      updateLineQuantity(Number(step.dataset.cartIndex), Number(step.dataset.cartDelta));
+      if (state.cart.length) openCartPreview(); else closeModal(cartPreview);
+      return;
+    }
     const button = event.target.closest("[data-edit-cart]");
     if (!button) return;
-    const line = state.cart[Number(button.dataset.editCart)];
+    closeModal(cartPreview);
+    returnToPreview = true;
+    editCartLine(state.cart[Number(button.dataset.editCart)]);
+  });
+  function editCartLine(line) {
     const product = findProduct(line?.productId);
     if (!product) return;
-    closeModal(cartPreview);
     cartEdit = line;
     if (product.type === "fries") {
       openFriesModal(product);
@@ -1056,11 +1154,12 @@ const initEvents = () => {
           fillOptions(options.split(", "), note, unit);
         }
       } else {
+        renderMeatSection(lineMeat(line));
         fillOptions(line.customizations || [], line.note);
         $("#with-everything").checked = !line.customizations?.some((detail) => detail.startsWith("Sin "));
       }
     }
-  });
+  }
   $$("[data-close-cart-preview]").forEach((node) => {
     node.addEventListener("click", closeCartPreview);
   });
@@ -1149,7 +1248,7 @@ const initEvents = () => {
     if (!isDelivery) $('input[name="order-mode"][value="Recoger"]').checked = true;
     $('input[name="payment-method"][value="cash"]').checked = true;
     $("#resume-panel").hidden = true;
-    if (!isDelivery) localStorage.removeItem(STORAGE_KEY);
+    if (!isDelivery) try { localStorage.removeItem(STORAGE_KEY); } catch { /* sin almacenamiento */ }
     if (isDelivery) {
       $("#delivery-form").reset();
       $("#delivery-coverage").value = "";
@@ -1177,7 +1276,7 @@ const setActiveNav = (sectionId) => {
 
 const initCategoryTracking = () => {
   $(".category-nav").scrollLeft = 0;
-  setActiveNav("promos");
+  setActiveNav($("[data-nav-section]").dataset.navSection);
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -1190,7 +1289,7 @@ const initCategoryTracking = () => {
     },
     {
       root: null,
-      rootMargin: "-116px 0px -62% 0px",
+      rootMargin: "-60px 0px -62% 0px",
       threshold: [0.12, 0.28, 0.45],
     }
   );
@@ -1227,6 +1326,7 @@ const renderDelivery = () => {
   $("#send-whatsapp").disabled = !canContinue;
   $("#continue-order").disabled = !canContinue;
   $("#checkout").hidden = !selected || state.view !== "checkout";
+  $("#send-whatsapp").textContent = zone ? `Enviar por WhatsApp · ${formatMoney(total)}` : "Consultar por WhatsApp";
 };
 
 const buildDeliveryMessage = () => {
@@ -1234,14 +1334,14 @@ const buildDeliveryMessage = () => {
   const lines = ["Nueva solicitud de pedido a domicilio", "",
     `Colonia: ${zone ? coverage : "cobertura por confirmar"}`,
     `Nombre: ${deliveryValue("customer-name")}`,
-    `Teléfono: ${deliveryValue("delivery-phone")}`];
+    ...(deliveryValue("delivery-phone") ? [`Teléfono: ${deliveryValue("delivery-phone")}`] : [])];
   if (deliveryValue("delivery-address")) lines.push(`Dirección: ${deliveryValue("delivery-address")}`);
   if (deliveryLocation) lines.push(`Ubicación: ${deliveryLocation}`);
   if (deliveryValue("delivery-reference")) lines.push(`Referencias: ${deliveryValue("delivery-reference")}`);
   lines.push("", "Productos:");
   state.cart.forEach((line) => {
     lines.push(`${line.quantity}x ${line.name} · ${formatMoney(line.unitPrice)} c/u · Subtotal: ${formatMoney(line.quantity * line.unitPrice)}`);
-    (line.customizations || []).forEach((detail) => lines.push(`• ${detail}`));
+    [...promoDayNote(line.productId), ...(line.customizations || [])].forEach((detail) => lines.push(`• ${detail}`));
     if (line.note) lines.push(`Nota: ${line.note}`);
   });
   lines.push("", `Subtotal de productos: ${formatMoney(cartTotal())}`,
@@ -1315,7 +1415,7 @@ const initDelivery = () => {
     name.setCustomValidity(name.value.trim() ? "" : "Escribe tu nombre.");
     address.setCustomValidity(deliveryLocation || address.value.trim() ? "" : "Escribe tu dirección de entrega.");
     const digits = phone.value.replace(/\D/g, "");
-    phone.setCustomValidity(digits.length >= 10 && digits.length <= 15 ? "" : "Escribe de 10 a 15 dígitos, incluyendo lada.");
+    phone.setCustomValidity(!phone.value.trim() || digits.length >= 10 && digits.length <= 15 ? "" : "Escribe de 10 a 15 dígitos, incluyendo lada.");
     if (!event.currentTarget.reportValidity()) return;
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildDeliveryMessage())}`, "_blank", "noopener,noreferrer");
   });
@@ -1323,6 +1423,14 @@ const initDelivery = () => {
 };
 
 restoreDeliveryCart();
+const renderOpenStatus = () => {
+  const { day, hour } = localClock();
+  $("#open-status").textContent = day === 1 ? "Hoy lunes descansamos. Abrimos el martes a las 5:00 PM."
+    : hour < 17 ? "Abrimos hoy a las 5:00 PM. Puedes mandar tu pedido desde ahora."
+    : "Martes a domingo, desde las 5:00 PM.";
+};
+
+renderOpenStatus();
 renderMenu();
 initEvents();
 initDelivery();
@@ -1330,7 +1438,6 @@ initCategoryTracking();
 
 const saved = readSavedState();
 if (saved && saved.cart?.length) {
-  $("#resume-panel").hidden = false;
   $("#resume-clear").hidden = false;
   restoreSavedState(saved);
 } else {

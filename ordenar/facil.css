@@ -1,0 +1,55 @@
+/* Pedido fácil: se carga después de styles.css */
+body .order-header { position: static; }
+body .open-status { margin: 0; padding: 8px 14px; text-align: center; font-size: 14px; color: var(--muted); background: #0c0b09; }
+body .delivery-access { width: auto; min-height: 48px; margin: 0 10px 10px; padding: 10px 16px; font-size: 17px; border-radius: 12px; }
+body .category-nav { position: sticky; top: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 8px 10px; }
+body .category-nav a { flex: 0 0 auto; width: auto; min-height: 44px; white-space: nowrap; padding: 8px 14px; font-size: 14px; }
+body .menu-section { scroll-margin-top: 68px; }
+body .menu-hint { margin: 0 4px 10px; color: var(--muted); font-size: 14px; }
+
+body .product-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 12px; padding: 10px 12px; }
+body .product-row .product-title { grid-column: 1; }
+body .product-row > .product-price { grid-column: 2; grid-row: 1; }
+body .product-row .row-actions { display: contents; }
+body .product-row .row-actions .qty-control { grid-column: 3; grid-row: 1; }
+body .product-row .product-title strong { font-size: 16px; }
+body .product-row .product-title span { font-size: 13px; }
+body .product-row > .row-actions .customize-button { grid-column: 1 / -1; width: 100%; }
+body .product-row > .burger-extra-inline { grid-column: 1 / -1; }
+body .product-row:not(.in-cart) > .row-actions .customize-button,
+body .product-row:not(.in-cart) > .row-actions .qty-control [data-action="minus"],
+body .product-row:not(.in-cart) > .row-actions .qty-control span { display: none; }
+body .product-row:not(.in-cart) > .row-actions .qty-control { grid-template-columns: 48px; background: var(--gold); }
+body .product-row:not(.in-cart) > .row-actions .qty-control button { color: var(--ink); background: none; }
+body .qty-control button { min-height: 44px; min-width: 44px; }
+body .qty-control { grid-template-columns: 44px 32px 44px; }
+body .product-row.in-cart { border-color: var(--gold); }
+
+
+.meat-options { display: grid; gap: 10px; }
+.meat-button { min-height: 56px; border: 1px solid var(--gold); border-radius: 12px; background: rgba(255, 179, 65, 0.13); color: var(--text); font-size: 18px; font-weight: 800; }
+.form-error { margin: 0; color: #ff9d8f; font-weight: 800; }
+.form-error:empty { display: none; }
+
+body .cart-bar { grid-template-columns: minmax(0, 1fr) auto; }
+body #cart-location { display: none; }
+body #continue-order { min-height: 52px; font-size: 17px; }
+body .location-fab { position: static; display: flex; width: max-content; height: auto; margin: 20px auto; padding: 12px 18px; gap: 8px; border-radius: 999px; }
+body .location-fab::after { content: "Cómo llegar"; font-weight: 800; }
+body .location-fab span { display: none; }
+
+body.in-checkout #menu-root, body.in-checkout .menu-hint, body.in-checkout .category-nav, body.in-checkout .delivery-access { display: none !important; }
+body.in-checkout { padding-bottom: 24px; }
+.back-button { justify-self: start; min-height: 44px; border: 0; background: none; color: var(--gold); font-weight: 800; padding: 8px 4px; }
+body .cart-line { grid-template-columns: minmax(0, 1fr) auto; }
+body .cart-line small { display: block; font-size: 14px; }
+body .cart-line .customize-button { grid-column: 1 / -1; }
+body .mode-link { display: flex; align-items: center; min-height: 48px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-weight: 800; }
+body .mode-field #delivery-handoff-note { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--muted); }
+body .checkout #send-whatsapp { position: sticky; bottom: 10px; z-index: 5; min-height: 56px; font-size: 18px; box-shadow: 0 0 0 10px #0c0b09; }
+body .delivery-access { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 10px; }
+body .delivery-access .new-badge { font-size: 13px; }
+body .checkout .back-button { background: none; box-shadow: none; color: var(--gold); }
+body .sheet .chip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.promo-day { display: inline-block; margin-bottom: 5px; padding: 3px 9px; border: 1px solid var(--gold); border-radius: 999px; color: var(--gold); font-size: 13px; font-style: normal; font-weight: 800; }
+.promo-day.is-today { background: var(--gold); color: var(--ink); }

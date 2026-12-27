@@ -9,34 +9,22 @@
   <link rel="canonical" href="https://karlitoshotdogs.com/ordenar/" />
   <meta name="theme-color" content="#b70610" />
   <link rel="stylesheet" href="./styles.css?v=transferencia-20261004" />
+  <link rel="stylesheet" href="./facil.css?v=2" />
 </head>
 <body>
-  <img class="mascot-watermark" src="./assets/mascota-karlitos.png" alt="" aria-hidden="true" />
+  <img class="mascot-watermark" src="./assets/mascota-karlitos.webp" alt="" aria-hidden="true" />
   <header class="order-header">
     <div class="brand-lockup">
       <span class="brand-mark" aria-hidden="true">
-        <img src="../img/logo-hero-karlitos.png" alt="" />
+        <img src="../img/logo-hero-karlitos.webp" alt="" />
       </span>
       <h1>¿Qué se te antoja?</h1>
     </div>
     <button id="resume-clear" class="ghost-button" type="button" hidden>Empezar de nuevo</button>
   </header>
 
+  <p id="open-status" class="open-status"></p>
   <a class="primary-button delivery-access" href="../domicilio/">🛵 Servicio a domicilio <span class="new-badge">¡NUEVO!</span></a>
-
-  <details class="order-guide">
-    <summary>
-      <strong>¿Cómo ordenar?</strong>
-      <span>1. Elige → 2. Personaliza → 3. Revisa → 4. Envía por WhatsApp</span>
-    </summary>
-    <ol>
-      <li>Agrega lo que quieras.</li>
-      <li>Personalízalo a tu gusto.</li>
-      <li>Revisa tu pedido.</li>
-      <li>Elige recoger, comer en Karlitos o servicio a domicilio.</li>
-      <li>Envía tu pedido por WhatsApp.</li>
-    </ol>
-  </details>
 
   <nav class="category-nav" aria-label="Categorias del menu">
     <a href="#promos" data-nav-section="promos">🔥 Promos</a>
@@ -61,18 +49,18 @@
       </div>
     </section>
 
+    <p class="menu-hint">Toca + para agregar. Van con todo y cebolla asada; después puedes personalizar.</p>
     <div id="menu-root" class="menu-root"></div>
 
     <section id="checkout" class="checkout" hidden>
       <div class="section-head checkout-title">
         <p>Tu pedido</p>
-        <h2>Revisa y manda por WhatsApp</h2>
-        <span>Revisa tu pedido antes de continuar. Karlitos preparará tus productos con las indicaciones mostradas aquí.</span>
+        <h2>Revisa y envía</h2>
       </div>
 
       <div id="checkout-items" class="checkout-items"></div>
 
-      <button id="modify-order" class="secondary-button" type="button">Modificar pedido</button>
+      <button id="modify-order" class="back-button" type="button">← Agregar más</button>
 
       <div id="drink-upsell" class="upsell" hidden>
         <p>¿Algo para tomar?</p>
@@ -85,7 +73,7 @@
       </div>
 
       <fieldset class="mode-field">
-        <legend>Modalidad</legend>
+        <legend>¿Cómo lo quieres?</legend>
         <label>
           <input type="radio" name="order-mode" value="Recoger" checked />
           <span>Voy a recoger</span>
@@ -94,8 +82,8 @@
           <input type="radio" name="order-mode" value="Comer en Karlitos" />
           <span>Comer en Karlitos</span>
         </label>
-        <a id="checkout-delivery" class="primary-button" href="../domicilio/?from=checkout">🛵 Servicio a domicilio</a>
-        <p id="delivery-handoff-note">Conservaremos tus productos. Elige tu colonia para calcular el envío.</p>
+        <a id="checkout-delivery" class="mode-link" href="../domicilio/?from=checkout">A domicilio →</a>
+        <p id="delivery-handoff-note">A domicilio: eliges tu colonia y ves el costo del envío.</p>
       </fieldset>
 
       <section id="payment-rules" class="payment-rules" aria-label="Forma de pago">
@@ -127,7 +115,7 @@
       </section>
 
       <label class="name-field">
-        <span>Nombre opcional</span>
+        <span>¿A nombre de quién?</span>
         <input id="customer-name" type="text" autocomplete="name" placeholder="Ej. Carlos" />
       </label>
 
@@ -164,6 +152,18 @@
     </section>
   </div>
 
+  <div id="meat-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-meat></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="meat-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div><p>¿De qué carne?</p><h2 id="meat-title">Burro</h2></div>
+        <button type="button" class="icon-button" data-close-meat aria-label="Cerrar">×</button>
+      </div>
+      <div id="meat-options" class="meat-options"></div>
+    </section>
+  </div>
+
   <div id="custom-modal" class="modal" hidden>
     <div class="modal-backdrop" data-close-modal></div>
     <form class="sheet" id="custom-form" aria-labelledby="custom-title">
@@ -184,6 +184,8 @@
           <label><input type="radio" name="bulk-mode" value="split" /> Personalizar cada una</label>
         </div>
       </div>
+
+      <div id="meat-section" class="sheet-section" hidden></div>
 
       <div class="sheet-section" data-global-custom>
         <p>¿Cómo quieres la cebolla?</p>
@@ -219,7 +221,7 @@
 
       <div id="unit-customizations" class="unit-customizations" hidden></div>
 
-      <button class="primary-button" type="submit">Agregar personalizado</button>
+      <button class="primary-button" type="submit">Guardar</button>
     </form>
   </div>
 
@@ -290,6 +292,7 @@
         <span>Salsa extra</span>
         <select id="extra-sauce"></select>
       </label>
+      <p id="boneless-error" class="form-error" role="alert"></p>
 
       <button class="primary-button" type="submit">Agregar al pedido</button>
     </form>
@@ -298,6 +301,6 @@
   <a class="location-fab" href="https://www.google.com/maps/search/?api=1&query=Karlitos+Hotdogs%2C+Avenida+Laurel+entre+Cascalozuchil%2C+23436+San+Jos%C3%A9+del+Cabo%2C+B.C.S." target="_blank" rel="noopener noreferrer" aria-label="Cómo llegar a Karlitos Hot Dogs" title="Cómo llegar a Karlitos">
     <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
   </a>
-  <script src="./app.js?v=destinos-completos-20261020"></script>
+  <script src="./app.js?v=facil-2"></script>
 </body>
 </html>

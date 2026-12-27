@@ -9,19 +9,21 @@
   <link rel="canonical" href="https://karlitoshotdogs.com/domicilio/" />
   <meta name="theme-color" content="#b70610" />
   <link rel="stylesheet" href="../ordenar/styles.css?v=transferencia-20261004" />
+  <link rel="stylesheet" href="../ordenar/facil.css?v=2" />
 </head>
 <body data-delivery="true">
-  <img class="mascot-watermark" src="../ordenar/assets/mascota-karlitos.png" alt="" aria-hidden="true" />
+  <img class="mascot-watermark" src="../ordenar/assets/mascota-karlitos.webp" alt="" aria-hidden="true" />
   <header class="order-header">
     <div class="brand-lockup">
       <span class="brand-mark" aria-hidden="true">
-        <img src="../img/logo-hero-karlitos.png" alt="" />
+        <img src="../img/logo-hero-karlitos.webp" alt="" />
       </span>
       <h1>Pedido a domicilio</h1>
     </div>
     <button id="resume-clear" class="ghost-button" type="button" hidden>Empezar de nuevo</button>
   </header>
 
+  <p id="open-status" class="open-status"></p>
   <section class="delivery-intro">
     <a href="../ordenar/">← Inicio</a>
     <h2>Selecciona tu destino</h2>
@@ -112,7 +114,7 @@
 
       <div id="checkout-items" class="checkout-items"></div>
 
-      <button id="modify-order" class="secondary-button" type="button">Modificar pedido</button>
+      <button id="modify-order" class="back-button" type="button">← Agregar más</button>
 
       <div id="drink-upsell" class="upsell" hidden>
         <p>¿Algo para tomar?</p>
@@ -146,9 +148,9 @@
         </div>
       </section>
 
-      <form id="delivery-form" autocomplete="off">
-        <label class="name-field"><span>Nombre *</span><input id="customer-name" required maxlength="80" /></label>
-        <label class="name-field"><span>Teléfono de contacto *</span><input id="delivery-phone" type="tel" inputmode="tel" required pattern="[0-9+\s\(\)\-]{10,20}" maxlength="20" title="Escribe tu teléfono con lada, de 10 a 15 dígitos." /></label>
+      <form id="delivery-form">
+        <label class="name-field"><span>Nombre *</span><input id="customer-name" autocomplete="name" required maxlength="80" /></label>
+        <label class="name-field"><span>Otro teléfono (opcional, si no es tu WhatsApp)</span><input id="delivery-phone" type="tel" inputmode="tel" autocomplete="tel" pattern="[0-9+\s\(\)\-]{10,20}" maxlength="20" title="Escribe tu teléfono con lada, de 10 a 15 dígitos." /></label>
         <fieldset class="delivery-address-choice">
           <legend>Dirección de entrega *</legend>
           <p>¿Cómo quieres compartir tu dirección?</p>
@@ -159,7 +161,7 @@
           <p>Usa tu ubicación solo si estás donde recibirás el pedido.</p>
           <p id="location-status" role="status"></p>
           <button id="clear-location" class="ghost-button" type="button" hidden>Quitar ubicación</button>
-          <label id="written-address-field" class="name-field"><span>Calle, número y colonia *</span><textarea id="delivery-address" required maxlength="300" rows="2" placeholder="Calle, número y colonia"></textarea></label>
+          <label id="written-address-field" class="name-field"><span>Calle, número y colonia *</span><textarea id="delivery-address" autocomplete="street-address" required maxlength="300" rows="2" placeholder="Calle, número y colonia"></textarea></label>
           <label class="name-field"><span id="delivery-reference-label">Referencias (opcional)</span><textarea id="delivery-reference" placeholder="Ej. casa amarilla, frente al Oxxo, portón negro" rows="1" maxlength="200"></textarea></label>
         </fieldset>
         <div class="checkout-total"><span>Subtotal de productos</span><strong id="delivery-subtotal">$0</strong></div>
@@ -197,6 +199,18 @@
     </section>
   </div>
 
+  <div id="meat-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-meat></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="meat-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div><p>¿De qué carne?</p><h2 id="meat-title">Burro</h2></div>
+        <button type="button" class="icon-button" data-close-meat aria-label="Cerrar">×</button>
+      </div>
+      <div id="meat-options" class="meat-options"></div>
+    </section>
+  </div>
+
   <div id="custom-modal" class="modal" hidden>
     <div class="modal-backdrop" data-close-modal></div>
     <form class="sheet" id="custom-form" aria-labelledby="custom-title">
@@ -217,6 +231,8 @@
           <label><input type="radio" name="bulk-mode" value="split" /> Personalizar cada una</label>
         </div>
       </div>
+
+      <div id="meat-section" class="sheet-section" hidden></div>
 
       <div class="sheet-section" data-global-custom>
         <p>¿Cómo quieres la cebolla?</p>
@@ -252,7 +268,7 @@
 
       <div id="unit-customizations" class="unit-customizations" hidden></div>
 
-      <button class="primary-button" type="submit">Agregar personalizado</button>
+      <button class="primary-button" type="submit">Guardar</button>
     </form>
   </div>
 
@@ -323,11 +339,12 @@
         <span>Salsa extra</span>
         <select id="extra-sauce"></select>
       </label>
+      <p id="boneless-error" class="form-error" role="alert"></p>
 
       <button class="primary-button" type="submit">Agregar al pedido</button>
     </form>
   </div>
 
-  <script src="../ordenar/app.js?v=destinos-completos-20261020"></script>
+  <script src="../ordenar/app.js?v=facil-2"></script>
 </body>
 </html>
