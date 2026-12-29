@@ -136,6 +136,10 @@ const MEAT_PRODUCTS = {
   "super-burro": {}, "quesaburro": {}, "super-burro-papas": {}, "quesaburro-papas": {},
   "carnipapas": { optional: true }, "papas-especiales": { optional: true },
 };
+// Fotos reales por producto: agrega aquí el id y su archivo de /ordenar/fotos/ y aparece "Ver foto".
+const PRODUCT_PHOTOS = {
+  "hotdog-super-especial": "/ordenar/fotos/hotdog-super-especial.webp",
+};
 const PROMO_DAYS = {
   "promo-hotdogs-martes": [2], "promo-tortitas-jueves": [4], "promo-hamburguesas-mv": [3, 5], "combo-familiar-domingo": [0],
 };
@@ -346,6 +350,7 @@ const renderMenu = () => {
                 ${promoDay ? `<em class="promo-day ${promoIsToday(product.id) ? "is-today" : ""}">${promoIsToday(product.id) ? `Hoy · ${promoDay}` : promoDay}</em>` : ""}
                 <strong>${cardName}</strong>
                 ${product.detail ? `<span>${product.detail}</span>` : ""}
+                ${PRODUCT_PHOTOS[product.id] ? `<button class="photo-button" type="button" data-action="photo" aria-haspopup="dialog" aria-label="Ver foto de ${cardName}">Ver foto</button>` : ""}
               </div>
               <div class="product-price">${formatMoney(product.price)}</div>
               <div class="row-actions">
@@ -543,6 +548,55 @@ const closeModal = (modal) => {
     if (returnToPreview) openCartPreview();
     returnToPreview = false;
   }
+};
+
+// La foto se descarga hasta que el cliente toca "Ver foto".
+const openPhoto = (product) => {
+  let modal = $("#photo-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "photo-modal";
+    modal.className = "modal";
+    modal.hidden = true;
+    modal.innerHTML = `
+      <div class="modal-backdrop" data-photo-close></div>
+      <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="photo-title">
+        <div class="sheet-head">
+          <div><h2 id="photo-title"></h2><span id="photo-price"></span></div>
+          <button type="button" class="icon-button" data-photo-close aria-label="Cerrar">×</button>
+        </div>
+        <img id="photo-image" class="photo-image" alt="" />
+        <p id="photo-detail" class="photo-detail"></p>
+        <button id="photo-add" class="primary-button" type="button">Agregar</button>
+      </section>`;
+    document.body.append(modal);
+    modal.addEventListener("click", (event) => {
+      const add = event.target.closest("#photo-add");
+      if (!add && !event.target.closest("[data-photo-close]")) return;
+      closeModal(modal);
+      const row = $(`#menu-root [data-product-id="${modal.dataset.photoOf}"]`);
+      row?.querySelector('[data-action="photo"]')?.focus({ preventScroll: true });
+      if (add) row?.querySelector('[data-action="plus"]')?.click();
+    });
+    modal.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") modal.querySelector(".icon-button").click();
+      if (event.key === "Tab") {
+        event.preventDefault();
+        (document.activeElement.id === "photo-add" ? modal.querySelector(".icon-button") : $("#photo-add")).focus();
+      }
+    });
+    $("#photo-image").addEventListener("error", (event) => { event.target.hidden = true; });
+  }
+  const image = $("#photo-image");
+  modal.dataset.photoOf = product.id;
+  $("#photo-title").textContent = product.name;
+  $("#photo-price").textContent = formatMoney(product.price);
+  $("#photo-detail").textContent = product.detail || "";
+  image.hidden = false;
+  image.alt = `Foto de ${product.name}`;
+  image.src = PRODUCT_PHOTOS[product.id];
+  openModal(modal);
+  modal.querySelector(".icon-button").focus();
 };
 
 const openCartPreview = () => {
@@ -938,6 +992,8 @@ const initEvents = () => {
     const product = findProduct(row.dataset.productId);
     const action = event.target.closest("[data-action]")?.dataset.action;
     if (!product || !action) return;
+
+    if (action === "photo") openPhoto(product);
 
     if (action === "plus") {
       if (product.id === BURGER_EXTRA_ID && getProductCount(BURGER_EXTRA_ID) >= getProductCount(BURGER_PROMO_ID)) return;
