@@ -206,6 +206,10 @@ const presentationNames = {
   "con-combo": { Boneless: "Boneless con combo", Alitas: "Alitas con combo" },
 };
 
+// idioma.js traduce la pantalla. El mensaje siempre sale en español; solo avisa si el cliente usa inglés.
+const tr = (text) => window.KarlitosIdioma?.t(text) ?? text;
+const customerLanguageLines = () => window.KarlitosIdioma?.actual === "en" ? ["", "Idioma del cliente: inglés"] : [];
+
 const state = {
   cart: [],
   mode: isDelivery ? "Domicilio" : "Recoger",
@@ -510,7 +514,7 @@ const buildWhatsAppMessage = () => {
 
   lines.push(`Modalidad: ${state.mode}`);
   lines.push(`Pago indicado por cliente: ${paymentLabel()}`);
-  lines.push(`Total estimado: ${formatMoney(cartTotal())}`);
+  lines.push(`Total estimado: ${formatMoney(cartTotal())}`, ...customerLanguageLines());
   return lines.join("\n");
 };
 
@@ -984,6 +988,7 @@ const copyTransferClabe = async () => {
 };
 
 const initEvents = () => {
+  document.addEventListener("karlitos:idioma", updateWhatsapp);
   $("#copy-clabe").addEventListener("click", copyTransferClabe);
   if (!isDelivery) $("#checkout-delivery")?.addEventListener("click", handoffToDelivery);
   $("#menu-root").addEventListener("click", (event) => {
@@ -1405,7 +1410,7 @@ const buildDeliveryMessage = () => {
     zone ? `Total: ${formatMoney(total)}` : "Total: pendiente");
   lines.push(`Pago indicado por cliente: ${paymentLabel()}`);
   if (minimumPending) lines.push("Mínimo de compra por confirmar con Karlitos.");
-  lines.push("Pedido y entrega pendientes de confirmación por Karlitos.");
+  lines.push("Pedido y entrega pendientes de confirmación por Karlitos.", ...customerLanguageLines());
   return lines.join("\n");
 };
 
@@ -1468,10 +1473,10 @@ const initDelivery = () => {
     const name = $("#customer-name");
     const address = $("#delivery-address");
     const phone = $("#delivery-phone");
-    name.setCustomValidity(name.value.trim() ? "" : "Escribe tu nombre.");
-    address.setCustomValidity(deliveryLocation || address.value.trim() ? "" : "Escribe tu dirección de entrega.");
+    name.setCustomValidity(name.value.trim() ? "" : tr("Escribe tu nombre."));
+    address.setCustomValidity(deliveryLocation || address.value.trim() ? "" : tr("Escribe tu dirección de entrega."));
     const digits = phone.value.replace(/\D/g, "");
-    phone.setCustomValidity(!phone.value.trim() || digits.length >= 10 && digits.length <= 15 ? "" : "Escribe de 10 a 15 dígitos, incluyendo lada.");
+    phone.setCustomValidity(!phone.value.trim() || digits.length >= 10 && digits.length <= 15 ? "" : tr("Escribe de 10 a 15 dígitos, incluyendo lada."));
     if (!event.currentTarget.reportValidity()) return;
     window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildDeliveryMessage())}`, "_blank", "noopener,noreferrer");
   });
