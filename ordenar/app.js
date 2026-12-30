@@ -208,7 +208,9 @@ const presentationNames = {
 
 // idioma.js traduce la pantalla. El mensaje siempre sale en español; solo avisa si el cliente usa inglés.
 const tr = (text) => window.KarlitosIdioma?.t(text) ?? text;
-const customerLanguageLines = () => window.KarlitosIdioma?.actual === "en" ? ["", "Idioma del cliente: inglés"] : [];
+// Apagado hasta que el agente de WhatsApp publicado entienda ese renglón.
+const SEND_CUSTOMER_LANGUAGE = false;
+const customerLanguageLines = () => SEND_CUSTOMER_LANGUAGE && window.KarlitosIdioma?.actual === "en" ? ["", "Idioma del cliente: inglés"] : [];
 
 const state = {
   cart: [],
